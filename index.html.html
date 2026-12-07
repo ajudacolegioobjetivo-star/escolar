@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Gestão de Notas e Parecer Semestral</title>
+  <!-- Carregamento do Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9; /* Slate 100 */
+      color: #1e293b; /* Slate 800 */
+    }
+
+    /* Estilos otimizados para impressão da pauta ou boletim individual */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        font-size: 11pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-container {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      .student-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #cbd5e1 !important;
+        margin-bottom: 10px !important;
+        box-shadow: none !important;
+      }
+      input, select, textarea {
+        border: none !important;
+        background: transparent !important;
+        padding: 2px !important;
+        resize: none !important;
+      }
+      /* Se o modo de impressão individual estiver ativo, oculta os demais */
+      body.printing-single .student-card:not(.print-target) {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Barra Superior Institucional e Ações -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-sky-500/20 border border-sky-400/30 p-2 rounded-xl text-sky-300">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">Diário Escolar Digital</h1>
+          <p class="text-xs text-slate-400">Notas, Médias e Parecer Dissertativo Semestral</p>
+        </div>
+      </div>
+
+      <!-- Indicador de Salvamento e Botões Globais -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="saveStatus" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Salvo automaticamente
+        </span>
+
+        <button onclick="exportCSV()" title="Exportar planilha compatível com Excel" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Excel (CSV)
+        </button>
+
+        <button onclick="exportJSON()" title="Baixar cópia de segurança (Backup)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 transition cursor-pointer">
+          Backup
+        </button>
+
+        <label title="Restaurar arquivo de backup JSON" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 transition cursor-pointer">
+          Restaurar
+          <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+
+        <button onclick="printFullSheet()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Imprimir Pauta
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 print-container">
+
+    <!-- Cabeçalho Institucional Editável -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Dados Institucionais da Turma</h2>
+        <span class="text-xs text-slate-400 no-print">Fórmula: (Nota 1º Bim + Atividades + Trabalho + Recuperação) ÷ 2,0</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="schoolName" class="block text-xs font-semibold text-slate-600 mb-1">Nome da Escola</label>
+          <input type="text" id="schoolName" placeholder="Ex.: Escola Estadual Modelo" oninput="updateHeader('schoolName', this.value)"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-slate-50/50" />
+        </div>
+
+        <div>
+          <label for="teacherName" class="block text-xs font-semibold text-slate-600 mb-1">Professor(a)</label>
+          <input type="text" id="teacherName" placeholder="Nome do(a) docente" oninput="updateHeader('teacherName', this.value)"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-slate-50/50" />
+        </div>
+
+        <div>
+          <label for="schoolYear" class="block text-xs font-semibold text-slate-600 mb-1">Ano Letivo</label>
+          <input type="text" id="schoolYear" value="2026" oninput="updateHeader('schoolYear', this.value)"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-slate-50/50" />
+        </div>
+
+        <div>
+          <label for="currentBimester" class="block text-xs font-semibold text-slate-600 mb-1">Bimestre Atual</label>
+          <select id="currentBimester" onchange="updateHeader('currentBimester', this.value)"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-slate-50/50">
+            <option value="1º Bimestre">1º Bimestre</option>
+            <option value="2º Bimestre">2º Bimestre</option>
+            <option value="3º Bimestre">3º Bimestre</option>
+            <option value="4º Bimestre">4º Bimestre</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barra de Indicadores / Resumo da Turma -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs font-medium text-slate-500">Total de Alunos</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">28</p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs font-medium text-slate-500">Média Geral da Turma</p>
+        <p id="statClassAvg" class="text-2xl font-bold text-sky-700 mt-1">—</p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 bg-emerald-50/30 p-4">
+        <p class="text-xs font-medium text-emerald-700">Aprovados (≥ 6,0)</p>
+        <p id="statApproved" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-rose-200 bg-rose-50/30 p-4">
+        <p class="text-xs font-medium text-rose-700">Recuperação (&lt; 6,0)</p>
+        <p id="statRecovery" class="text-2xl font-bold text-rose-700 mt-1">0</p>
+      </div>
+
+      <div class="col-span-2 sm:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs font-medium text-slate-500">Pareceres Preenchidos</p>
+        <p id="statReports" class="text-2xl font-bold text-indigo-700 mt-1">0 / 28</p>
+      </div>
+    </section>
+
+    <!-- Controles de Busca, Filtro e Gestão de Alunos -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 no-print">
+      <!-- Busca por Nome -->
+      <div class="relative flex-1">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input type="text" id="searchInput" placeholder="Buscar aluno pelo nome ou número..." oninput="renderStudents()"
+          class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </div>
+
+      <!-- Filtros de Situação -->
+      <div class="flex flex-wrap items-center gap-1.5" id="filterButtons">
+        <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 text-white transition cursor-pointer">
+          Todos
+        </button>
+        <button onclick="setFilter('approved')" data-filter="approved" class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+          Aprovados
+        </button>
+        <button onclick="setFilter('recovery')" data-filter="recovery" class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+          Recuperação
+        </button>
+        <button onclick="setFilter('pending')" data-filter="pending" class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+          Pendentes
+        </button>
+      </div>
+
+      <!-- Ações Rápidas da Lista -->
+      <div class="flex items-center gap-2 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
+        <button onclick="toggleAllReports()" id="toggleReportsBtn" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+          Recolher Pareceres
+        </button>
+        <button onclick="openAddStudentModal()" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer">
+          + Novo Aluno
+        </button>
+        <button onclick="openResetModal()" title="Restaurar lista original de 28 alunos" class="px-2.5 py-1.5 text-xs font-medium rounded-xl text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+          Resetar
+        </button>
+      </div>
+    </section>
+
+    <!-- Lista de Alunos com Notas e Parecer Dissertativo -->
+    <section id="studentsContainer" class="space-y-4">
+      <!-- Renderizado dinamicamente via JavaScript -->
+    </section>
+
+  </main>
+
+  <!-- Modal para Adicionar Novo Aluno -->
+  <div id="addStudentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">Adicionar Novo Aluno</h3>
+        <button onclick="closeAddStudentModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div>
+        <label for="newStudentName" class="block text-xs font-semibold text-slate-600 mb-1">Nome Completo do Aluno</label>
+        <input type="text" id="newStudentName" placeholder="Digite o nome do estudante..." onkeydown="if(event.key==='Enter') confirmAddStudent()"
+          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddStudentModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Cancelar</button>
+        <button onclick="confirmAddStudent()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-500 cursor-pointer">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação Genérico (Substitui confirm/alert) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-800">Confirmar Ação</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-500 cursor-pointer">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificação Toast Flutuante -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 no-print"></div>
+
+  <script>
+    // Chave de armazenamento no localStorage
+    const STORAGE_KEY = 'diario_escolar_2026_v1';
+
+    // Lista pré-carregada com os 28 alunos solicitados
+    const INITIAL_STUDENTS = [
+      "Ana Clara Oliveira",
+      "Arthur Gabriel Santos",
+      "Beatriz Almeida Costa",
+      "Bernardo Henrique Lima",
+      "Bruno Eduardo Pereira",
+      "Camila Vitória Rodrigues",
+      "Carlos Daniel Ferreira",
+      "Carolina Sofia Alves",
+      "Cauã Lucas Martins",
+      "Clara Beatriz Souza",
+      "Daniel Augusto Ribeiro",
+      "Davi Luiz Carvalho",
+      "Eduarda Helena Gomes",
+      "Enzo Gabriel Barbosa",
+      "Fernanda Cristina Rocha",
+      "Gabriel Henrique Dias",
+      "Gabriela Moreira Mendes",
+      "Guilherme Augusto Araújo",
+      "Gustavo Henrique Cardoso",
+      "Helena Sofia Teixeira",
+      "Henrique Matheus Correia",
+      "Isabella Vitória Monteiro",
+      "João Pedro Nascimento",
+      "Júlia Gabriela Freitas",
+      "Larissa Fernanda Pinto",
+      "Laura Beatriz Vieira",
+      "Leonardo Rafael Castro",
+      "Lucas Gabriel Nogueira"
+    ];
+
+    // Estado global da aplicação
+    let appState = {
+      header: {
+        schoolName: '',
+        teacherName: '',
+        schoolYear: '2026',
+        currentBimester: '1º Bimestre'
+      },
+      students: []
+    };
+
+    let currentFilter = 'all';
+    let reportsExpanded = true;
+    let saveTimeout = null;
+
+    // Inicializa os dados a partir do localStorage ou cria a estrutura padrão
+    function initApp() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.students)) {
+            appState = parsed;
+          } else {
+            createDefaultState();
+          }
+        } else {
+          createDefaultState();
+        }
+      } catch (e) {
+        console.error('Erro ao carregar dados:', e);
+        createDefaultState();
+      }
+
+      // Preenche campos do cabeçalho
+      document.getElementById('schoolName').value = appState.header.schoolName || '';
+      document.getElementById('teacherName').value = appState.header.teacherName || '';
+      document.getElementById('schoolYear').value = appState.header.schoolYear || '2026';
+      document.getElementById('currentBimester').value = appState.header.currentBimester || '1º Bimestre';
+
+      renderStudents();
+      updateSummaryStats();
+    }
+
+    // Cria o estado padrão com os 28 alunos
+    function createDefaultState() {
+      appState = {
+        header: {
+          schoolName: '',
+          teacherName: '',
+          schoolYear: '2026',
+          currentBimester: '1º Bimestre'
+        },
+        students: INITIAL_STUDENTS.map((name, idx) => ({
+          id: 'stu_' + (idx + 1) + '_' + Date.now(),
+          name: name,
+          bimester: '1º Bimestre',
+          n1: '',
+          activities: '',
+          work: '',
+          recovery: '',
+          report: ''
+        }))
+      };
+      saveState();
+    }
+
+    // Salva no localStorage com feedback visual
+    function saveState() {
+      const statusEl = document.getElementById('saveStatus');
+      statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Salvando...`;
+
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Salvo automaticamente`;
+        } catch (e) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Erro ao salvar`;
+        }
+      }, 250);
+    }
+
+    // Exibe mensagem flutuante (toast)
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    // Atualiza dados do cabeçalho institucional
+    function updateHeader(field, value) {
+      appState.header[field] = value;
+      // Se mudar o bimestre atual, atualiza alunos que ainda seguem o bimestre padrão
+      if (field === 'currentBimester') {
+        appState.students.forEach(s => {
+          s.bimester = value;
+        });
+        renderStudents();
+      }
+      saveState();
+    }
+
+    // Calcula a média e situação de um aluno conforme a regra:
+    // Média = (Nota 1º Bimestre + Atividades + Trabalho + Recuperação) / 2,0
+    function calculateStudentResult(student) {
+      const fields = [student.n1, student.activities, student.work, student.recovery];
+      const hasAnyValue = fields.some(val => val !== '' && val !== null && !isNaN(parseFloat(val)));
+
+      if (!hasAnyValue) {
+        return {
+          average: null,
+          formattedAverage: '—',
+          status: 'pending',
+          label: 'Pendente'
+        };
+      }
+
+      const sum = fields.reduce((acc, val) => {
+        const num = parseFloat(val);
+        return acc + (isNaN(num) ? 0 : num);
+      }, 0);
+
+      const avg = sum / 2.0;
+      const isApproved = avg >= 6.0;
+
+      return {
+        average: avg,
+        formattedAverage: avg.toFixed(1).replace('.', ','),
+        status: isApproved ? 'approved' : 'recovery',
+        label: isApproved ? 'Aprovado' : 'Recuperação'
+      };
+    }
+
+    // Atualiza estatísticas superiores da turma
+    function updateSummaryStats() {
+      const total = appState.students.length;
+      let approvedCount = 0;
+      let recoveryCount = 0;
+      let reportsCount = 0;
+      let sumAverages = 0;
+      let gradedStudents = 0;
+
+      appState.students.forEach(student => {
+        const res = calculateStudentResult(student);
+        if (res.status === 'approved') approvedCount++;
+        if (res.status === 'recovery') recoveryCount++;
+        if (res.average !== null) {
+          sumAverages += res.average;
+          gradedStudents++;
+        }
+        if (student.report && student.report.trim().length > 0) {
+          reportsCount++;
+        }
+      });
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statApproved').textContent = approvedCount;
+      document.getElementById('statRecovery').textContent = recoveryCount;
+      document.getElementById('statReports').textContent = `${reportsCount} / ${total}`;
+
+      if (gradedStudents > 0) {
+        const classAvg = (sumAverages / gradedStudents).toFixed(1).replace('.', ',');
+        document.getElementById('statClassAvg').textContent = classAvg;
+      } else {
+        document.getElementById('statClassAvg').textContent = '—';
+      }
+    }
+
+    // Define filtro ativo
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 text-white transition cursor-pointer';
+        } else {
+          btn.className = 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+      renderStudents();
+    }
+
+    // Expande ou recolhe todos os campos de parecer dissertativo
+    function toggleAllReports() {
+      reportsExpanded = !reportsExpanded;
+      const btn = document.getElementById('toggleReportsBtn');
+      btn.textContent = reportsExpanded ? 'Recolher Pareceres' : 'Expandir Pareceres';
+      document.querySelectorAll('.report-wrapper').forEach(el => {
+        el.classList.toggle('hidden', !reportsExpanded);
+      });
+    }
+
+    // Atualiza um campo específico de um aluno sem re-renderizar toda a lista (mantém foco ao digitar)
+    function updateStudentField(id, field, value) {
+      const student = appState.students.find(s => s.id === id);
+      if (!student) return;
+
+      // Validação de limite numérico (0 a 10) para notas
+      if (['n1', 'activities', 'work', 'recovery'].includes(field) && value !== '') {
+        let num = parseFloat(value);
+        if (num < 0) value = '0';
+        if (num > 10) value = '10';
+      }
+
+      student[field] = value;
+
+      // Atualiza visualmente apenas a média e a situação desse aluno
+      const res = calculateStudentResult(student);
+      const avgEl = document.getElementById(`avg_${id}`);
+      const badgeEl = document.getElementById(`badge_${id}`);
+
+      if (avgEl) {
+        avgEl.textContent = res.formattedAverage;
+        avgEl.className = `text-base font-bold ${
+          res.status === 'approved' ? 'text-emerald-700' :
+          res.status === 'recovery' ? 'text-rose-700' : 'text-slate-400'
+        }`;
+      }
+
+      if (badgeEl) {
+        badgeEl.textContent = res.label;
+        badgeEl.className = getBadgeClasses(res.status);
+      }
+
+      updateSummaryStats();
+      saveState();
+    }
+
+    // Retorna classes Tailwind para o badge de situação
+    function getBadgeClasses(status) {
+      const base = 'inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-semibold border ';
+      if (status === 'approved') {
+        return base + 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      }
+      if (status === 'recovery') {
+        return base + 'bg-rose-50 text-rose-700 border-rose-200';
+      }
+      return base + 'bg-slate-100 text-slate-500 border-slate-200';
+    }
+
+    // Renderiza a lista completa de alunos
+    function renderStudents() {
+      const container = document.getElementById('studentsContainer');
+      const query = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+
+      container.innerHTML = '';
+
+      let visibleCount = 0;
+
+      appState.students.forEach((student, index) => {
+        const res = calculateStudentResult(student);
+        const studentNumber = String(index + 1).padStart(2, '0');
+
+        // Aplica filtros de busca e situação
+        const matchesQuery = !query ||
+          student.name.toLowerCase().includes(query) ||
+          studentNumber.includes(query);
+
+        const matchesFilter = currentFilter === 'all' || res.status === currentFilter;
+
+        if (!matchesQuery || !matchesFilter) return;
+        visibleCount++;
+
+        const card = document.createElement('article');
+        card.id = `card_${student.id}`;
+        card.className = 'student-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden transition hover:border-slate-300';
+
+        card.innerHTML = `
+          <!-- Linha Principal: Identificação, Bimestre, Notas, Média e Situação -->
+          <div class="p-4 sm:p-5 bg-white">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+
+              <!-- Nº e Nome Editável do Aluno (4 colunas em telas grandes) -->
+              <div class="lg:col-span-4 flex items-center gap-3">
+                <span class="flex-shrink-0 w-8 h-8 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center border border-slate-200">
+                  ${studentNumber}
+                </span>
+                <div class="flex-1 min-w-0">
+                  <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Aluno(a)</label>
+                  <input type="text" value="${escapeHtml(student.name)}"
+                    onchange="updateStudentField('${student.id}', 'name', this.value)"
+                    class="w-full font-semibold text-sm text-slate-800 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none py-0.5 truncate" />
+                </div>
+              </div>
+
+              <!-- Bimestre e Campos de Notas (6 colunas em telas grandes) -->
+              <div class="lg:col-span-6 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Bimestre</label>
+                  <select onchange="updateStudentField('${student.id}', 'bimester', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <option value="1º Bimestre" ${student.bimester === '1º Bimestre' ? 'selected' : ''}>1º Bim</option>
+                    <option value="2º Bimestre" ${student.bimester === '2º Bimestre' ? 'selected' : ''}>2º Bim</option>
+                    <option value="3º Bimestre" ${student.bimester === '3º Bimestre' ? 'selected' : ''}>3º Bim</option>
+                    <option value="4º Bimestre" ${student.bimester === '4º Bimestre' ? 'selected' : ''}>4º Bim</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Nota 1º Bim</label>
+                  <input type="number" step="0.1" min="0" max="10" placeholder="0,0" value="${student.n1}"
+                    oninput="updateStudentField('${student.id}', 'n1', this.value)"
+                    class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm text-center font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Atividades</label>
+                  <input type="number" step="0.1" min="0" max="10" placeholder="0,0" value="${student.activities}"
+                    oninput="updateStudentField('${student.id}', 'activities', this.value)"
+                    class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm text-center font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Trabalho</label>
+                  <input type="number" step="0.1" min="0" max="10" placeholder="0,0" value="${student.work}"
+                    oninput="updateStudentField('${student.id}', 'work', this.value)"
+                    class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm text-center font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+
+                <div class="col-span-2 sm:col-span-1">
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Recuperação</label>
+                  <input type="number" step="0.1" min="0" max="10" placeholder="0,0" value="${student.recovery}"
+                    oninput="updateStudentField('${student.id}', 'recovery', this.value)"
+                    class="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm text-center font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+              </div>
+
+              <!-- Média Calculada, Situação e Ações (2 colunas em telas grandes) -->
+              <div class="lg:col-span-2 flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                <div class="text-left lg:text-right">
+                  <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Média</span>
+                  <span id="avg_${student.id}" class="text-base font-bold ${
+                    res.status === 'approved' ? 'text-emerald-700' :
+                    res.status === 'recovery' ? 'text-rose-700' : 'text-slate-400'
+                  }">${res.formattedAverage}</span>
+                </div>
+
+                <span id="badge_${student.id}" class="${getBadgeClasses(res.status)}">
+                  ${res.label}
+                </span>
+
+                <!-- Botões individuais: Imprimir Boletim e Remover Aluno -->
+                <div class="flex items-center gap-1 no-print">
+                  <button onclick="printSingleStudent('${student.id}')" title="Imprimir boletim individual deste aluno"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                  </button>
+                  <button onclick="requestDeleteStudent('${student.id}', '${escapeHtml(student.name)}')" title="Remover aluno"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Parte Dissertativa Semestral Individual (logo abaixo de cada aluno) -->
+          <div class="report-wrapper ${reportsExpanded ? '' : 'hidden'} bg-slate-50/80 border-t border-slate-100 px-4 sm:px-5 py-3">
+            <label for="report_${student.id}" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              Parecer Dissertativo Semestral:
+            </label>
+            <textarea id="report_${student.id}" rows="2"
+              placeholder="Descreva o desenvolvimento pedagógico, participação, habilidades alcançadas e pontos de atenção de ${escapeHtml(student.name)} durante o semestre..."
+              oninput="updateStudentField('${student.id}', 'report', this.value)"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition">${escapeHtml(student.report || '')}</textarea>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+
+      if (visibleCount === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+            <p class="text-sm font-medium text-slate-500">Nenhum aluno encontrado para os filtros selecionados.</p>
+          </div>
+        `;
+      }
+    }
+
+    // Escapa caracteres especiais para evitar problemas no HTML
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Modal de Adicionar Novo Aluno
+    function openAddStudentModal() {
+      const modal = document.getElementById('addStudentModal');
+      const input = document.getElementById('newStudentName');
+      input.value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeAddStudentModal() {
+      const modal = document.getElementById('addStudentModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmAddStudent() {
+      const input = document.getElementById('newStudentName');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('Digite o nome do aluno.');
+        return;
+      }
+
+      appState.students.push({
+        id: 'stu_' + Date.now(),
+        name: name,
+        bimester: appState.header.currentBimester || '1º Bimestre',
+        n1: '',
+        activities: '',
+        work: '',
+        recovery: '',
+        report: ''
+      });
+
+      closeAddStudentModal();
+      saveState();
+      renderStudents();
+      updateSummaryStats();
+      showToast('Aluno adicionado com sucesso!');
+    }
+
+    // Modal de Confirmação (Exclusão ou Reset)
+    function openConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+
+      const btn = document.getElementById('confirmActionBtn');
+      btn.onclick = () => {
+        onConfirm();
+        closeConfirmModal();
+      };
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function requestDeleteStudent(id, name) {
+      openConfirmModal(
+        'Remover Aluno',
+        `Deseja realmente remover "${name}" da lista? As notas e o parecer deste aluno serão excluídos.`,
+        () => {
+          appState.students = appState.students.filter(s => s.id !== id);
+          saveState();
+          renderStudents();
+          updateSummaryStats();
+          showToast('Aluno removido.');
+        }
+      );
+    }
+
+    function openResetModal() {
+      openConfirmModal(
+        'Restaurar Lista Original',
+        'Isso apagará todas as notas e pareceres lançados e restaurará a lista padrão com os 28 alunos. Deseja continuar?',
+        () => {
+          createDefaultState();
+          renderStudents();
+          updateSummaryStats();
+          showToast('Lista original de 28 alunos restaurada.');
+        }
+      );
+    }
+
+    // Exportar para CSV compatível com Excel (com BOM UTF-8 e ponto e vírgula)
+    function exportCSV() {
+      const h = appState.header;
+      const lines = [];
+
+      // Cabeçalho institucional no CSV
+      lines.push(`"Escola:";"${(h.schoolName || 'Não informada').replace(/"/g, '""')}";"Ano Letivo:";"${h.schoolYear}"`);
+      lines.push(`"Professor(a):";"${(h.teacherName || 'Não informado').replace(/"/g, '""')}";"Bimestre Atual:";"${h.currentBimester}"`);
+      lines.push('');
+
+      // Colunas da tabela
+      lines.push('"Nº";"Aluno";"Bimestre";"Nota 1º Bimestre";"Atividades";"Trabalho";"Recuperação";"Média";"Situação";"Parecer Dissertativo Semestral"');
+
+      appState.students.forEach((s, idx) => {
+        const res = calculateStudentResult(s);
+        const row = [
+          idx + 1,
+          `"${(s.name || '').replace(/"/g, '""')}"`,
+          `"${s.bimester}"`,
+          s.n1 !== '' ? String(s.n1).replace('.', ',') : '',
+          s.activities !== '' ? String(s.activities).replace('.', ',') : '',
+          s.work !== '' ? String(s.work).replace('.', ',') : '',
+          s.recovery !== '' ? String(s.recovery).replace('.', ',') : '',
+          res.formattedAverage !== '—' ? res.formattedAverage : '',
+          `"${res.label}"`,
+          `"${(s.report || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`
+        ];
+        lines.push(row.join(';'));
+      });
+
+      const csvContent = '\uFEFF' + lines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Notas_e_Parecer_${h.schoolYear || '2026'}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Planilha CSV exportada para Excel!');
+    }
+
+    // Exportar Backup Completo em JSON
+    function exportJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Backup_Diario_Escolar_${appState.header.schoolYear || '2026'}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON baixado!');
+    }
+
+    // Importar Backup JSON
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && imported.header && Array.isArray(imported.students)) {
+            appState = imported;
+            document.getElementById('schoolName').value = appState.header.schoolName || '';
+            document.getElementById('teacherName').value = appState.header.teacherName || '';
+            document.getElementById('schoolYear').value = appState.header.schoolYear || '2026';
+            document.getElementById('currentBimester').value = appState.header.currentBimester || '1º Bimestre';
+            saveState();
+            renderStudents();
+            updateSummaryStats();
+            showToast('Backup restaurado com sucesso!');
+          } else {
+            showToast('Arquivo de backup inválido.');
+          }
+        } catch (err) {
+          showToast('Erro ao ler o arquivo JSON.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // Imprimir pauta completa
+    function printFullSheet() {
+      document.body.classList.remove('printing-single');
+      document.querySelectorAll('.student-card').forEach(c => c.classList.remove('print-target'));
+      window.print();
+    }
+
+    // Imprimir boletim individual de um único aluno
+    function printSingleStudent(id) {
+      document.body.classList.add('printing-single');
+      document.querySelectorAll('.student-card').forEach(c => c.classList.remove('print-target'));
+      const target = document.getElementById(`card_${id}`);
+      if (target) {
+        target.classList.add('print-target');
+        // Garante que o parecer desse aluno esteja visível na impressão
+        const reportBox = target.querySelector('.report-wrapper');
+        if (reportBox) reportBox.classList.remove('hidden');
+      }
+      window.print();
+      // Restaura estado após fechar diálogo de impressão
+      setTimeout(() => {
+        document.body.classList.remove('printing-single');
+        if (target) target.classList.remove('print-target');
+        if (!reportsExpanded) {
+          document.querySelectorAll('.report-wrapper').forEach(el => el.classList.add('hidden'));
+        }
+      }, 500);
+    }
+
+    // Inicializa ao carregar a página
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
